@@ -112,7 +112,7 @@ Other libraries the source can use, but that are not in the published image: Ada
 
 - `SeaLabMOS/teos10.c` and `SeaLabMOS/gsw_internal_const.h`: functions and constants copied verbatim from the
   TEOS-10 GSW-C library, Copyright (c) 2011 SCOR/IAPSO WG127, under the GSW licence (`LICENSES/LicenseRef-GSW.txt`).
-- `SeaLabMOS/sensors.h` reads the AS7262 and MAX31865 the way the Adafruit libraries' examples do.
+- `SeaLabMOS/light.h` and `pt100.h` read the AS7262 and MAX31865 the way the Adafruit libraries' examples do.
 - `single_sensor_programs/bar02_only` and `bar100_only` (and their RP2040 versions in `archive/v2_RP2040/`):
   Blue Robotics' MS5837 and Keller LD library examples, Copyright (c) 2015 and (c) 2017 Blue Robotics Inc., MIT.
   Their notices are kept in the files.

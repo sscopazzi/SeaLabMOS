@@ -110,12 +110,21 @@ const char* fault = nullptr;                  // why it can't log (shown on the 
 enum Mode : uint8_t { M_PROFILE = 0, M_SHORT = 1, M_LONG = 2, M_CHARGE = 3, M_BPR = 4, M_PRESSURE = 5, M_FLOAT = 6 };
 static const char* const MODE_NAMES[] = {"profile", "short_interval", "long_interval", "charge", "bpr", "pressure", "float"};
 
-#include "settings.h"
-#include "power.h"
-#include "sensors.h"
-#include "logfile.h"
-#include "display.h"
-#include "deck.h"
+#include "settings.h"              // the defaults above, and settings.txt on the card
+#include "globals.h"               // the shared values, the clock and the NeoPixel
+#include "battMonitoring.h"        // the fuel gauge and the power rails
+#include "ledDisplay.h"            // NeoPixel colours, the float LED pattern, the beacon
+#include "blueRoboticsPressure.h"  // Bar02, Bar30, Bar100, and the tare
+#include "blueRoboticsFastTemp.h"  // TSYS01
+#include "dallasTemp.h"            // DS18B20
+#include "therm.h"                 // thermistor
+#include "pt100.h"                 // PT100 on a MAX31865
+#include "light.h"                 // AS7262
+#include "salinAtlas.h"            // EZO-EC
+#include "gps.h"                   // GPS, and the RTC set from it
+#include "logfile.h"               // the CSV files
+#include "display.h"               // the OLED
+#include "deck.h"                  // the deck page (Wi-Fi), with page.h
 
 
 // ----------------------------------------------------------------- clock
@@ -153,6 +162,87 @@ void waitUntil(uint32_t dueUnix) {
 }
 uint32_t nextBoundary(uint32_t now, uint32_t periodS) { return (now / periodS + 1) * periodS; }
 bool mayDeepSleep() { return !S.wifiAlways && !deckOn(); }
+
+// ----------------------------------------------------------------- the sensors: set up, one row, what is worked out
+void sensorsSetup(bool wake) {
+  if (anyPressure()) brPressureSetup();
+  if (S.tsys01) brFastTempSetup();
+  bool pressureOnly = S.mode == M_PRESSURE || S.mode == M_BPR;
+  if (S.dallas && !pressureOnly) dallasSetup();
+  if (S.pt100 && !pressureOnly) pt100Setup();
+  if (S.light && !pressureOnly) lightSetup();
+  analogSetPinAttenuation(THERMISTOR_PIN, ADC_11db);
+  if (S.salinity && !pressureOnly && S.mode != M_FLOAT && S.mode != M_CHARGE) {
+    ezoBegin();
+    if (S.mode == M_PROFILE) ezoPowerOnAndSetup(true);   // continuous, about 1 a second; the timed modes power it per row
+  }
+  if (S.gps) gpsSetup(S.mode == M_FLOAT);
+  if (serialDisplay && !wake) {
+    Serial.printf("bar02 %s, bar30 %s, bar100 %s, TSYS01 %s, DS18B20 %s, PT100 %s, AS7262 %s, EZO-EC %s\n",
+      br02_ready ? "ok" : "-", br30_ready ? "ok" : "-", br100_ready ? "ok" : "-", tsys_ready ? "ok" : "-",
+      dallas_ready ? "ok" : "-", pt100_ready ? "ok" : "-", light_ready ? "ok" : "-", ezo_ready ? "ok" : "-");
+  }
+}
+float salinityTemp() {                         // the best in-water temperature fitted
+  if (!isnan(brFastTemp)) return brFastTemp;
+  if (!isnan(pt100Temp)) return pt100Temp;
+  if (!isnan(dallasTemp)) return dallasTemp;
+  if (!isnan(thermTemp)) return thermTemp;
+  return brTemperature;
+}
+float latitude() { return (S.gps && gpsFix && !isnan(gpsLat)) ? (float)gpsLat : S.lat; }
+void computeDerived() {
+  pSea = isnan(brPressure) ? NAN : max(0.0f, (brPressure - tareMbar) / 100.0f);   // mbar -> dbar
+  depthTEOS = isnan(pSea) ? NAN : (float)-gsw_z_from_p(pSea, latitude(), 0, 0);
+  salPSS78 = rhoInSitu = NAN;
+  float t = salinityTemp();
+  if (ec > 0 && !isnan(t)) {                  // (a dry cell reads 0: no salinity or density from that)
+    double p = isnan(pSea) ? 0.0 : pSea;
+    double sp = gsw_sp_from_c((double)ec * S.ecGain / 1000.0, t, p);   // uS/cm -> mS/cm, with the cell's gain
+    if (sp >= 0 && sp < 50) {
+      double sa = gsw_sr_from_sp(sp), ct = gsw_ct_from_t(sa, t, p);
+      salPSS78 = (float)sp; rhoInSitu = (float)gsw_rho(sa, ct, p);
+    }
+  }
+}
+void sampleSensors(bool timed) {
+  bool pressureOnly = S.mode == M_PRESSURE || S.mode == M_BPR;
+  if (anyPressure()) brPressureSample();
+  brFastTemp = NAN;
+  if (S.tsys01 && !pressureOnly) brFastTempSample();
+  if (!pressureOnly) {
+    if (S.light) sampleLight();
+    thermTemp = S.therm ? getThermTemp() : NAN;
+    pt100Temp = pt100_ready ? getPT100Temp() : NAN;
+    if (S.dallas) dallasSample(timed);
+  }
+  ec = sal = tds = grav = NAN; ezoNew = false;
+  if (S.salinity && !pressureOnly) {
+    if (timed) ezoReadOnce();
+    else ezoPoll();
+    if (!ezoNew) ec = sal = tds = grav = NAN;  // only the row that got the reading carries it
+  }
+  computeDerived();
+  if (ezoNew) { lastEc = ec; lastSal = sal; lastSP = salPSS78; lastRho = rhoInSitu; lastEcMs = millis(); }
+}
+
+void serialPrintValues() {
+  char t[24] = "";
+  if (rtcOk) { DateTime n = rtc.now(); snprintf(t, sizeof(t), "%04d-%02d-%02dT%02d:%02d:%02d", n.year(), n.month(), n.day(), n.hour(), n.minute(), n.second()); }
+  Serial.printf("%s battV %.2f", t, battV);
+  if (!isnan(brPressure)) Serial.printf(" p %.2f mbar depth %.3f m", brPressure, depthTEOS);
+  if (!isnan(brFastTemp)) Serial.printf(" T %.3f", brFastTemp);
+  if (!isnan(ec)) Serial.printf(" EC %.1f S(EZO) %.2f SP %.4f rho %.3f", ec, sal, salPSS78, rhoInSitu);
+  if (!isnan(dallasTemp)) Serial.printf(" dallas %.2f", dallasTemp);
+  if (!isnan(thermTemp)) Serial.printf(" therm %.2f", thermTemp);
+  if (!isnan(pt100Temp)) Serial.printf(" PT100 %.2f", pt100Temp);
+  if (!isnan(lt450)) Serial.printf(" light %.0f/%.0f/%.0f/%.0f/%.0f/%.0f", lt450, lt500, lt550, lt570, lt600, lt650);
+  if (S.gps) Serial.printf(" GPS %s %.6f %.6f %u sats", gpsFix ? "fix" : "no fix", gpsLat, gpsLon, gpsSats);
+  Serial.println();
+}
+void serialPrintFloat() {
+  Serial.printf("%s %s %.6f %.6f %.3f m/s %.1f deg %u sats battV %.2f\n", gpsTimestamp, gpsFix ? "FIX" : "NO-FIX", gpsLat, gpsLon, gpsSpeed, gpsAngle, gpsSats, battV);
+}
 
 // ----------------------------------------------------------------- one row
 void sampleAndLog() {
