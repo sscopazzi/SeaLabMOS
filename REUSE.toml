@@ -40,7 +40,7 @@ SPDX-License-Identifier = "MIT"
 
 # Hardware design source: CAD (SolidWorks parts and their STL exports) and the KiCad wiring diagram
 [[annotations]]
-path = ["archive/v2_RP2040/CAD_FIles/**", "archive/v2_RP2040/Wire_Diagram/**"]
+path = ["CAD_Files/**", "Wire_Diagram/**", "archive/v2_RP2040/CAD_FIles/**", "archive/v2_RP2040/Wire_Diagram/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2025-2026 Aspect Wave LLC"
 SPDX-License-Identifier = "CERN-OHL-S-2.0"
