@@ -38,6 +38,13 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Aspect Wave LLC"
 SPDX-License-Identifier = "MIT"
 
+# The TEOS-10 GSW-C files, copied verbatim: no headers added to them
+[[annotations]]
+path = ["SeaLabMOS/teos10.c", "SeaLabMOS/gsw_internal_const.h"]
+precedence = "override"
+SPDX-FileCopyrightText = "2011 SCOR/IAPSO WG127"
+SPDX-License-Identifier = "LicenseRef-GSW"
+
 # Hardware design source: CAD (SolidWorks parts and their STL exports) and the KiCad wiring diagram
 [[annotations]]
 path = ["CAD_Files/**", "Wire_Diagram/**", "archive/v2_RP2040/CAD_FIles/**", "archive/v2_RP2040/Wire_Diagram/**"]
@@ -45,7 +52,7 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2025-2026 Aspect Wave LLC"
 SPDX-License-Identifier = "CERN-OHL-S-2.0"
 
-# Compiled firmware (can't carry a header). The libraries linked into it are listed in THIRD_PARTY_NOTICES.md.
+# The RP2040 version's compiled firmware (can't carry a header). The libraries linked into it are listed in THIRD_PARTY_NOTICES.md.
 [[annotations]]
 path = "archive/v2_RP2040/SeaLabMOS_master_program/build/**"
 precedence = "aggregate"

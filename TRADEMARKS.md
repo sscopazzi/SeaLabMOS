@@ -2,8 +2,8 @@
 
 "SeaLabMOS" as the name of oceanographic instruments, "Aspect Wave", and the Aspect Wave logo
 are trademarks of Aspect Wave LLC. The open licences in this repository cover copyright (and, under
-CERN-OHL-S, patents). They grant no rights to these trademarks. CC0, which covers `z_v1/`, says itself that
-it waives no trademark rights.
+CERN-OHL-S, patents). They grant no rights to these trademarks. CC0, which covers `archive/v1_SeaLabCTD/`, says
+itself that it waives no trademark rights.
 
 You may, without asking:
 - build, modify and use instruments from these files, for any purpose;

@@ -4,13 +4,21 @@ Copyright 2020-2026 Aspect Wave LLC
 This repository uses more than one licence. Each file's licence is given by its SPDX header or by
 REUSE.toml. The full texts are in LICENSES/.
 
-  Hardware design (CAD_FIles/, Wire_Diagram/)                                CERN-OHL-S-2.0
-  Firmware (SeaLabMOS_master_program/, and its compiled image in build/)     GPL-3.0-or-later
-  Single-sensor test sketches (single_sensor_programs/)                      MIT
-  Analysis notebooks and their environment files (Publications/)             MIT
-  Documentation, manuals, course materials, papers, figures and data         CC-BY-SA-4.0
-  z_v1/ (the first version, archived as released)                            CC0-1.0
-  Third-party code and documents                                             see THIRD_PARTY_NOTICES.md
+  Firmware (SeaLabMOS/)                                     GPL-3.0-or-later WITH LicenseRef-GSW-additional-permission
+    its TEOS-10 GSW-C files (teos10.c, gsw_internal_const.h)  LicenseRef-GSW
+  Hardware design (CAD_Files/, Wire_Diagram/)               CERN-OHL-S-2.0
+  Single-sensor test sketches (single_sensor_programs/)     MIT
+  Analysis notebooks and their environment files            MIT
+  Documentation, manuals, course materials, papers,
+    figures and data                                        CC-BY-SA-4.0
+  archive/v2_RP2040/ (the RP2040 version, as released)      as above for each kind of file; its firmware
+                                                            and compiled image GPL-3.0-or-later
+  archive/v1_SeaLabCTD/ (the first version, as released)    CC0-1.0
+  Third-party code and documents                            see THIRD_PARTY_NOTICES.md
+
+The GSW additional permission (LICENSES/LicenseRef-GSW-additional-permission.txt) lets the firmware be
+conveyed combined with the TEOS-10 GSW code, whose own licence allows redistribution only without
+modification.
 
 None of these licences grants rights to the SeaLabMOS or Aspect Wave names or the Aspect Wave logo:
 see TRADEMARKS.md.
